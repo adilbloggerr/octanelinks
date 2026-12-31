@@ -108,6 +108,10 @@ export default function handleRequest(
 	// Off, every request gets the HTML render with today's headers, the preview included.
 	const wantsMarkdown = aiReadinessEnabled && prefersMarkdown(request);
 
+	// HTML must not outlive a deployment: its hashed assets change on rebuild.
+	// Keep long-lived caching for assets, not the rendered document.
+	responseHeaders.set('Cache-Control', 'private, no-store');
+
 	// One URL serves HTML or Markdown by Accept, so caches must key on it.
 	if (aiReadinessEnabled) {
 		responseHeaders.append('Vary', 'Accept');
