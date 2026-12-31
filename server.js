@@ -1,2 +1,5 @@
-// Hostinger Node.js entrypoint (Node 24 supports native TypeScript).
-import './apps/web/server.ts';
+// Hostinger's LiteSpeed loader uses require(); start ESM asynchronously.
+void import('./apps/web/server.ts').catch(error => {
+  console.error('[server] startup failed', error);
+  process.exitCode = 1;
+});
