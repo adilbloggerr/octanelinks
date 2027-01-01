@@ -1,3 +1,4 @@
+import { saveLead, markMail } from '@/lib/octane-admin.server';
 import nodemailer from 'nodemailer';
 import { z } from 'zod';
 import { apiError, json, readJsonBody, withApi } from '@/lib/api.server';
@@ -24,9 +25,13 @@ export const action=withApi(async ({request})=>{
  const parsed=schema.safeParse(await readJsonBody<unknown>(request));
  if(!parsed.success) return apiError(400,'Please check your details and try again.');
  const v=parsed.data;
+ let leadId:string|undefined;
+ if(v.kind==='inquiry'){try{leadId=saveLead(v);}catch{ /* Existing email delivery remains available if the dashboard store is temporarily unavailable. */ }}
+ const finishMail=(ok:boolean)=>{if(leadId){try{markMail(leadId,ok?'sent':'failed');}catch{ /* Do not lose a received enquiry on a status update failure. */ }}};
+ const fallback=(status:number,message:string)=>{finishMail(false);return leadId?json({received:true}):apiError(status,message);};
  const host=process.env.SMTP_HOST, user=process.env.SMTP_USER, pass=process.env.SMTP_PASSWORD, from=process.env.SMTP_FROM||user;
  const recipients=(process.env.ENQUIRY_RECIPIENTS||'').split(',').map(x=>x.trim()).filter(Boolean);
- if(!host||!from||!recipients.length||!user||!pass) return apiError(503,'Email service is unavailable. Please contact us directly.');
+ if(!host||!from||!recipients.length||!user||!pass) return fallback(503,'Email service is unavailable. Please contact us directly.');
  const port=Number(process.env.SMTP_PORT||465);
  const transport=nodemailer.createTransport({host,port,secure:port===465,requireTLS:port!==465,auth:{user,pass},connectionTimeout:10000,greetingTimeout:10000,socketTimeout:15000,disableFileAccess:true,disableUrlAccess:true});
  const lines=['Full name: '+v.name,'Business email: '+v.email,'Company: '+v.company];
@@ -34,9 +39,10 @@ export const action=withApi(async ({request})=>{
  else lines.push('Preferred date: '+v.date,'Preferred time / zone: '+v.time,'Meeting purpose: '+v.purpose);
  try {
   const receipt=await transport.sendMail({from,to:recipients,replyTo:v.email,subject:v.kind==='meeting'?'Octane Links — Meeting request':'Octane Links — Website enquiry',text:lines.join('\n')});
-  if(!receipt.accepted.length) return apiError(502,'Message not accepted. Please contact us directly.');
+  if(!receipt.accepted.length) return fallback(502,'Message not accepted. Please contact us directly.');
+  finishMail(true);
   return json({received:true});
- } catch { return apiError(502,'Unable to send message. Please try again or use our direct contacts.'); }
+ } catch { return fallback(502,'Unable to send message. Please try again or use our direct contacts.'); }
  finally {transport.close();}
 });
 export const loader=()=>apiError(405,'Method not allowed');

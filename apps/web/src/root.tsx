@@ -4,6 +4,7 @@ import {
 	Links,
 	Meta,
 	Outlet,
+	useLocation,
 	Scripts,
 	ScrollRestoration,
 } from 'react-router';
@@ -13,6 +14,7 @@ import { siteOrigin } from '@/lib/site-origin.server';
 import { aiReadinessEnabled } from 'virtual:horizons-ai-readiness';
 import { HorizonsPreviewScripts } from './horizons-preview-scripts';
 import { SiteHeader } from '@/components/site-header';
+import { VisitorAnalytics } from '@/components/visitor-analytics';
 import { SiteFooter } from '@/components/site-footer';
 
 export const links: Route.LinksFunction = () => [
@@ -84,7 +86,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
-	return <><SiteHeader /><Outlet /><SiteFooter /></>;
+	const {pathname}=useLocation();
+	if (pathname.replace(/\/$/,'')==='/admin') return <Outlet/>;
+	return <><SiteHeader /><Outlet /><SiteFooter /><VisitorAnalytics/></>;
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
