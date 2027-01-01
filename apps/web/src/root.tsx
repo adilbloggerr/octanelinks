@@ -5,6 +5,7 @@ import {
 	Meta,
 	Outlet,
 	useLocation,
+	useLoaderData,
 	Scripts,
 	ScrollRestoration,
 } from 'react-router';
@@ -16,6 +17,8 @@ import { HorizonsPreviewScripts } from './horizons-preview-scripts';
 import { SiteHeader } from '@/components/site-header';
 import { VisitorAnalytics } from '@/components/visitor-analytics';
 import { SiteFooter } from '@/components/site-footer';
+import { CmsProvider } from '@/components/cms-content';
+import { publicCms } from '@/lib/cms.server';
 
 export const links: Route.LinksFunction = () => [
 	{ rel: 'stylesheet', href: stylesheet, precedence: 'default' },
@@ -44,7 +47,7 @@ export function loader({ request }: Route.LoaderArgs) {
 	const origin = siteOrigin(request);
 
 	return data(
-		{ origin },
+		{ origin, cms: publicCms() },
 		{
 			headers: {
 				Link: [
@@ -87,8 +90,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
 export default function App() {
 	const {pathname}=useLocation();
+ const {cms}=useLoaderData<typeof loader>();
 	if (pathname.replace(/\/$/,'')==='/admin') return <Outlet/>;
-	return <><SiteHeader /><Outlet /><SiteFooter /><VisitorAnalytics/></>;
+	return <CmsProvider initial={cms}><SiteHeader /><Outlet /><SiteFooter /><VisitorAnalytics/></CmsProvider>;
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
